@@ -7,6 +7,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         private readonly MMDevice _device;
 
         public string DeviceName { get; }
+        public string IconPath => _device.IconPath;
 
         // Suffixed so devices are distinct from apps in lists and exact name matching
         public override string Name { get; }

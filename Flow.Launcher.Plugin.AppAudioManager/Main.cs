@@ -18,6 +18,8 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
         private MMDeviceEnumerator deviceEnumerator;
 
+        private DeviceIconLoader deviceIconLoader;
+
         private IVolumeControl selectedSession;
 
         private Settings _settings;
@@ -29,6 +31,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             _settings = context.API.LoadSettingJsonStorage<Settings>();
 
             deviceEnumerator = new MMDeviceEnumerator();
+            deviceIconLoader = new DeviceIconLoader(context.API);
 
             selectedSession = null;
 
@@ -93,10 +96,12 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
             foreach (var device in GetOutputDevices(filter: query.Search))
             {
+                var icon = deviceIconLoader.GetIcon(device);
                 results.Add(new Result{
                     Title = device.Name,
                     SubTitle = $"{(device.IsDefault ? "Default | " : "")}Volume: {device.GetVolumeString()} | Muted: {device.IsMuted}",
-                    Glyph = new GlyphInfo("Segoe MDL2 Assets", "\uE767"),
+                    Icon = icon is null ? null : () => icon,
+                    Glyph = icon is null ? new GlyphInfo("Segoe MDL2 Assets", "\uE767") : null,
                     ContextData = device,
                     Score = scoreDevice(device),
                     Action = _ =>
