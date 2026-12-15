@@ -8,10 +8,11 @@ using Microsoft.VisualBasic.Devices;
 using NAudio.CoreAudioApi.Interfaces;
 using System.Configuration;
 using System.Linq;
+using System.Windows.Controls;
 
 namespace Flow.Launcher.Plugin.AppAudioManager
 {
-    public class AppAudioManager : IPlugin, IContextMenu
+    public class AppAudioManager : IPlugin, IContextMenu, ISettingProvider, ISavable
     {
         private PluginInitContext _context;
 
@@ -19,14 +20,28 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
         private IVolumeControl selectedSession;
 
+        private Settings _settings;
+
         public void Init(PluginInitContext context)
         {
             _context = context;
+
+            _settings = context.API.LoadSettingJsonStorage<Settings>();
 
             deviceEnumerator = new MMDeviceEnumerator();
 
             selectedSession = null;
 
+        }
+
+        public Control CreateSettingPanel()
+        {
+            return new SettingsControl(_settings);
+        }
+
+        public void Save()
+        {
+            _context.API.SaveSettingJsonStorage<Settings>();
         }
 
         public List<Result> Query(Query query)
@@ -125,6 +140,8 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
         private List<OutputDevice> GetOutputDevices(string filter)
         {
+            if (!_settings.ShowOutputDevices) return new List<OutputDevice>();
+
             string defaultDeviceId = null;
             try
             {
