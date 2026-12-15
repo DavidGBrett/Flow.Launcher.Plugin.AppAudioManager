@@ -6,6 +6,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
     public interface IVolumeControl
     {
         string Name { get; }
+        string DisplayName { get; }
         bool IsMuted { get; set; }
         void ToggleMute();
         void setVolume(float value);

@@ -13,6 +13,8 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
         public string Name { get; }
 
+        public string DisplayName => Name;
+
         public string IconPath;
 
         public AudioSessionState State

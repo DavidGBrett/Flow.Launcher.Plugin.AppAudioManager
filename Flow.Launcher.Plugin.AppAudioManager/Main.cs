@@ -95,7 +95,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             {
                 results.Add(new Result{
                     Title = device.Name,
-                    SubTitle = $"Device{(device.IsDefault ? " (Default)" : "")} | Volume: {device.GetVolumeString()} | Muted: {device.IsMuted}",
+                    SubTitle = $"{(device.IsDefault ? "Default | " : "")}Volume: {device.GetVolumeString()} | Muted: {device.IsMuted}",
                     Glyph = new GlyphInfo("Segoe MDL2 Assets", "\uE767"),
                     ContextData = device,
                     Score = scoreDevice(device),
@@ -155,8 +155,8 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
             return deviceEnumerator
                 .EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
-                .Where((d)=>string.IsNullOrEmpty(filter) || d.FriendlyName.Contains(filter, StringComparison.OrdinalIgnoreCase))
                 .Select((d)=>new OutputDevice(d, isDefault: d.ID == defaultDeviceId))
+                .Where((d)=>string.IsNullOrEmpty(filter) || d.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
 
@@ -450,15 +450,15 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
             if (selectedResult.ContextData is not AudioSessionGroup session)
             {
-                var control = (IVolumeControl)selectedResult.ContextData;
+                var device = (OutputDevice)selectedResult.ContextData;
                 results.Add( new Result
                 {
                     Title = "Copy Name to Clipboard",
-                    SubTitle = control.Name,
+                    SubTitle = device.DeviceName,
                     Glyph = new GlyphInfo("sans-serif", "Ｎ"),
                     Action = _ =>
                     {
-                        _context.API.CopyToClipboard(control.Name);
+                        _context.API.CopyToClipboard(device.DeviceName);
                         return true;
                     }
                 });

@@ -7,7 +7,11 @@ namespace Flow.Launcher.Plugin.AppAudioManager
     {
         private readonly MMDevice _device;
 
+        public string DeviceName { get; }
+
+        // Suffixed so devices are distinct from apps in lists and exact name matching
         public string Name { get; }
+        public string DisplayName => DeviceName;
         public bool IsDefault { get; }
 
         public bool IsMuted
@@ -29,7 +33,8 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         public OutputDevice(MMDevice device, bool isDefault)
         {
             _device = device;
-            Name = device.FriendlyName;
+            DeviceName = device.FriendlyName;
+            Name = $"{DeviceName} [Device]";
             IsDefault = isDefault;
         }
 
