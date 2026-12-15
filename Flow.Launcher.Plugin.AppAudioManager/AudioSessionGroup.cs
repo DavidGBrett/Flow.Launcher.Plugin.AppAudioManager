@@ -7,11 +7,11 @@ using NAudio.CoreAudioApi.Interfaces;
 
 namespace Flow.Launcher.Plugin.AppAudioManager
 {
-    public class AudioSessionGroup
+    public class AudioSessionGroup : IVolumeControl
     {
         public List<AudioSession> AudioSessions;
 
-        public string Name;
+        public string Name { get; }
 
         public string IconPath;
 
