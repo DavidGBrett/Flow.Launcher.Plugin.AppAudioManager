@@ -447,35 +447,25 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         public List<Result> LoadContextMenus(Result selectedResult)
         {
             var results = new List<Result>();
-
-            if (selectedResult.ContextData is not AudioSessionGroup session)
-            {
-                var device = (OutputDevice)selectedResult.ContextData;
-                results.Add( new Result
-                {
-                    Title = "Copy Name to Clipboard",
-                    SubTitle = device.DeviceName,
-                    Glyph = new GlyphInfo("sans-serif", "Ｎ"),
-                    Action = _ =>
-                    {
-                        _context.API.CopyToClipboard(device.DeviceName);
-                        return true;
-                    }
-                });
-                return results;
-            }
+            var control = (IVolumeControl)selectedResult.ContextData;
+            var name = control.DisplayName;
 
             results.Add( new Result
             {
                 Title = "Copy Name to Clipboard",
-                SubTitle = session.Name,
+                SubTitle = name,
                 Glyph = new GlyphInfo("sans-serif", "Ｎ"),
                 Action = _ =>
                 {
-                    _context.API.CopyToClipboard(session.Name);
+                    _context.API.CopyToClipboard(name);
                     return true;
                 }
             });
+
+            if (control is not AudioSessionGroup session)
+            {
+                return results;
+            }
 
             var processIDs = session.GetUniqueProcessIds();
             string processIDString = string.Join(",",processIDs);
