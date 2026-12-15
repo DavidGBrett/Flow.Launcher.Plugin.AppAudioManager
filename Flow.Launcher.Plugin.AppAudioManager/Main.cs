@@ -54,7 +54,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
                     // if there is a single session that exactly matches the name
                     if (exactMatches.Count() == 1) {
-                        session = audioSessionGroups[0];
+                        session = exactMatches[0];
                     } 
                     else {
                         return results;
