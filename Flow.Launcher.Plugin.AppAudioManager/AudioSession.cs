@@ -12,10 +12,10 @@ using Windows.Management.Deployment;
 
 namespace Flow.Launcher.Plugin.AppAudioManager
 {
-    public class AudioSession
+    public class AudioSession : SingleVolumeControl
     {
         private AudioSessionControl _session;
-        public string Name { get; }
+        public override string Name { get; }
         public int ProcessId { get;}
         public string? ProcessFilePath { get; }
         public string IconPath { get; }
@@ -23,19 +23,13 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         {
             get { return _session.State; }
         }
-        public float Volume
+        protected override float RawVolume
         {
             get { return _session.SimpleAudioVolume.Volume; }
-            set {
-                // clamp value between 0.0 and 1.0
-                if (value < 0.0f) value = 0.0f;
-                if (value > 1.0f) value = 1.0f;
-                
-                _session.SimpleAudioVolume.Volume = value; 
-            }
+            set { _session.SimpleAudioVolume.Volume = value; }
         }
 
-        public bool IsMuted
+        public override bool IsMuted
         {
             get { return _session.SimpleAudioVolume.Mute; }
             set { _session.SimpleAudioVolume.Mute = value; }
@@ -48,11 +42,6 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             ProcessId = processId;
             ProcessFilePath = processFilePath;
             IconPath = iconPath;
-        }
-
-        public void ToggleMute()
-        {
-            _session.SimpleAudioVolume.Mute = !_session.SimpleAudioVolume.Mute;
         }
 
         public void Dispose()
