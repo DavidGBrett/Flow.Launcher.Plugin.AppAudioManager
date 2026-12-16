@@ -97,9 +97,14 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             foreach (var device in GetOutputDevices(filter: query.Search))
             {
                 var icon = deviceIconLoader.GetIcon(device);
+
+                var activityState = device.IsActive ? "Active" : "Inactive";
+                var defaultState = device.IsDefault ? "Default | " : string.Empty;
+                var subtitle = $"{activityState} | {defaultState}Volume: {device.GetVolumeString()} | Muted: {device.IsMuted}";
+
                 results.Add(new Result{
                     Title = device.Name,
-                    SubTitle = $"{(device.IsDefault ? "Default | " : "")}Volume: {device.GetVolumeString()} | Muted: {device.IsMuted}",
+                    SubTitle = subtitle,
                     Icon = icon is null ? null : () => icon,
                     Glyph = icon is null ? new GlyphInfo("Segoe MDL2 Assets", "\uE767") : null,
                     ContextData = device,
@@ -169,7 +174,8 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         {
             var score = 0;
 
-            if (device.IsDefault) score += 30;
+            if (device.IsActive) score += 25;
+            if (device.IsDefault) score += 15;
             if (device.IsMuted) score += 20;
             if (device.Volume != 1) score += 10;
 

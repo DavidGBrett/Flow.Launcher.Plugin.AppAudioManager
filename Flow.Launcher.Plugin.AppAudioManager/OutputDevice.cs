@@ -1,4 +1,5 @@
 using NAudio.CoreAudioApi;
+using NAudio.CoreAudioApi.Interfaces;
 
 namespace Flow.Launcher.Plugin.AppAudioManager
 {
@@ -13,6 +14,24 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         public override string Name { get; }
         public override string DisplayName => DeviceName;
         public bool IsDefault { get; }
+
+        public bool IsActive
+        {
+            get
+            {
+                var sessions = _device.AudioSessionManager.Sessions;
+                for (int i = 0; i < sessions.Count; i++)
+                {
+                    using var session = sessions[i];
+                    if (session.State == AudioSessionState.AudioSessionStateActive)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
 
         public override bool IsMuted
         {
