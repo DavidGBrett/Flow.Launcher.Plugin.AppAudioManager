@@ -8,25 +8,43 @@ using Microsoft.VisualBasic.Devices;
 using NAudio.CoreAudioApi.Interfaces;
 using System.Configuration;
 using System.Linq;
+using System.Windows.Controls;
 
 namespace Flow.Launcher.Plugin.AppAudioManager
 {
-    public class AppAudioManager : IPlugin, IContextMenu
+    public class AppAudioManager : IPlugin, IContextMenu, ISettingProvider, ISavable
     {
         private PluginInitContext _context;
 
         private MMDeviceEnumerator deviceEnumerator;
 
-        private AudioSessionGroup selectedSession;
+        private DeviceIconLoader deviceIconLoader;
+
+        private IVolumeControl selectedSession;
+
+        private Settings _settings;
 
         public void Init(PluginInitContext context)
         {
             _context = context;
 
+            _settings = context.API.LoadSettingJsonStorage<Settings>();
+
             deviceEnumerator = new MMDeviceEnumerator();
+            deviceIconLoader = new DeviceIconLoader(context.API);
 
             selectedSession = null;
 
+        }
+
+        public Control CreateSettingPanel()
+        {
+            return new SettingsControl(_settings);
+        }
+
+        public void Save()
+        {
+            _context.API.SaveSettingJsonStorage<Settings>();
         }
 
         public List<Result> Query(Query query)
@@ -45,16 +63,16 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 {
                     var selectedSessionName = query.Search.Split(">")[0].Trim();
 
-                    audioSessionGroups = GetAudioSessionGroups(filter: selectedSessionName);
+                    // check which sessions and devices exactly match the name
+                    var exactMatches = GetOutputDevices(filter: selectedSessionName)
+                        .Cast<IVolumeControl>()
+                        .Concat(GetAudioSessionGroups(filter: selectedSessionName))
+                        .Where((s)=>s.Name.Equals(selectedSessionName, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
 
-                    // check which sessions exactly match the name
-                    var exactMatches = audioSessionGroups.FindAll(
-                        (s)=>s.Name.Equals(selectedSessionName, StringComparison.OrdinalIgnoreCase)
-                    );
-
-                    // if there is a single session that exactly matches the name
-                    if (exactMatches.Count() == 1) {
-                        session = audioSessionGroups[0];
+                    // if there is a single item that exactly matches the name
+                    if (exactMatches.Count == 1) {
+                        session = exactMatches[0];
                     } 
                     else {
                         return results;
@@ -75,6 +93,30 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             }
 
             selectedSession = null;
+
+            foreach (var device in GetOutputDevices(filter: query.Search))
+            {
+                var icon = deviceIconLoader.GetIcon(device);
+
+                var activityState = device.IsActive ? "Active" : "Inactive";
+                var defaultState = device.IsDefault ? "Default | " : string.Empty;
+                var subtitle = $"{activityState} | {defaultState}Volume: {device.GetVolumeString()} | Muted: {device.IsMuted}";
+
+                results.Add(new Result{
+                    Title = device.Name,
+                    SubTitle = subtitle,
+                    Icon = icon is null ? null : () => icon,
+                    Glyph = icon is null ? new GlyphInfo("Segoe MDL2 Assets", "\uE767") : null,
+                    ContextData = device,
+                    Score = scoreDevice(device),
+                    Action = _ =>
+                    {
+                        selectedSession = device;
+                        _context.API.ChangeQuery($"{_context.CurrentPluginMetadata.ActionKeyword} {device.Name} >");
+                        return false;
+                    }
+                });
+            }
 
             audioSessionGroups = GetAudioSessionGroups(filter: query.Search);
 
@@ -104,6 +146,40 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             }
 
             return results;
+        }
+
+        private List<OutputDevice> GetOutputDevices(string filter)
+        {
+            if (!_settings.ShowOutputDevices) return new List<OutputDevice>();
+
+            string defaultDeviceId = null;
+            try
+            {
+                using var defaultDevice = deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                defaultDeviceId = defaultDevice.ID;
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                // no default device, nothing is marked as default
+            }
+
+            return deviceEnumerator
+                .EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
+                .Select((d)=>new OutputDevice(d, isDefault: d.ID == defaultDeviceId))
+                .Where((d)=>string.IsNullOrEmpty(filter) || d.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        private int scoreDevice(OutputDevice device)
+        {
+            var score = 0;
+
+            if (device.IsActive) score += 25;
+            if (device.IsDefault) score += 15;
+            if (device.IsMuted) score += 20;
+            if (device.Volume != 1) score += 10;
+
+            return score;
         }
 
         private List<AudioSessionGroup> GetAudioSessionGroups(string filter)
@@ -194,7 +270,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             return parsedVolume / 100f;
         }
 
-        public List<ActionOption> getOptions(string queryString, AudioSessionGroup session)
+        public List<ActionOption> getOptions(string queryString, IVolumeControl session)
         {
             var results = new List<Result>();
 
@@ -250,7 +326,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                             SubTitle = $"Current volume: {session.GetVolumeString()}",
                             Action = _ =>
                             {
-                                session.addVolume(increaseAmount);
+                                session.AddVolume(increaseAmount);
 
                                 _context.API.ReQuery();
                                 return true;
@@ -292,7 +368,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                             SubTitle = $"Current volume: {session.GetVolumeString()}",
                             Action = _ =>
                             {
-                                session.addVolume(-decreaseAmount);
+                                session.AddVolume(-decreaseAmount);
 
                                 _context.API.ReQuery();
                                 return true;
@@ -334,7 +410,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                             SubTitle = $"Current volume: {session.GetVolumeString()}",
                             Action = _ =>
                             {
-                                session.setVolume(targetVolume);
+                                session.SetVolume(targetVolume);
 
                                 _context.API.ReQuery();
                                 return true;
@@ -382,19 +458,25 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         public List<Result> LoadContextMenus(Result selectedResult)
         {
             var results = new List<Result>();
-            var session = (AudioSessionGroup)selectedResult.ContextData;
+            var control = (IVolumeControl)selectedResult.ContextData;
+            var name = control.DisplayName;
 
             results.Add( new Result
             {
                 Title = "Copy Name to Clipboard",
-                SubTitle = session.Name,
+                SubTitle = name,
                 Glyph = new GlyphInfo("sans-serif", "Ｎ"),
                 Action = _ =>
                 {
-                    _context.API.CopyToClipboard(session.Name);
+                    _context.API.CopyToClipboard(name);
                     return true;
                 }
             });
+
+            if (control is not AudioSessionGroup session)
+            {
+                return results;
+            }
 
             var processIDs = session.GetUniqueProcessIds();
             string processIDString = string.Join(",",processIDs);

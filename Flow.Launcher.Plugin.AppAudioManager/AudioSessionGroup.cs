@@ -7,11 +7,13 @@ using NAudio.CoreAudioApi.Interfaces;
 
 namespace Flow.Launcher.Plugin.AppAudioManager
 {
-    public class AudioSessionGroup
+    public class AudioSessionGroup : IVolumeControl
     {
         public List<AudioSession> AudioSessions;
 
-        public string Name;
+        public string Name { get; }
+
+        public string DisplayName => Name;
 
         public string IconPath;
 
@@ -59,13 +61,13 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             this.IsMuted = !this.IsMuted;
         }
 
-        public void setVolume(float value)
+        public void SetVolume(float value)
         {
             AudioSessions.ForEach(
                     (a)=>a.Volume=value
                 );
         }
-        public void addVolume(float value)
+        public void AddVolume(float value)
         {
             AudioSessions.ForEach(
                     (a)=>a.Volume+=value
