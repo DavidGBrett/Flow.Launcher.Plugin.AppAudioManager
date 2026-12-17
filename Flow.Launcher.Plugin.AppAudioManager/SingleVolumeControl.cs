@@ -24,12 +24,12 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             IsMuted = !IsMuted;
         }
 
-        public void setVolume(float value)
+        public void SetVolume(float value)
         {
             Volume = value;
         }
 
-        public void addVolume(float value)
+        public void AddVolume(float value)
         {
             Volume += value;
         }

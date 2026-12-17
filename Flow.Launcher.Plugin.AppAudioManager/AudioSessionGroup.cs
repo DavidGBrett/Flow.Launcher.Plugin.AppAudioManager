@@ -61,13 +61,13 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             this.IsMuted = !this.IsMuted;
         }
 
-        public void setVolume(float value)
+        public void SetVolume(float value)
         {
             AudioSessions.ForEach(
                     (a)=>a.Volume=value
                 );
         }
-        public void addVolume(float value)
+        public void AddVolume(float value)
         {
             AudioSessions.ForEach(
                     (a)=>a.Volume+=value

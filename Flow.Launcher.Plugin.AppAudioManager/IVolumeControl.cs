@@ -9,8 +9,8 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         string DisplayName { get; }
         bool IsMuted { get; set; }
         void ToggleMute();
-        void setVolume(float value);
-        void addVolume(float value);
+        void SetVolume(float value);
+        void AddVolume(float value);
         string GetVolumeString();
     }
 }

@@ -315,7 +315,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                             SubTitle = $"Current volume: {session.GetVolumeString()}",
                             Action = _ =>
                             {
-                                session.addVolume(increaseAmount);
+                                session.AddVolume(increaseAmount);
 
                                 _context.API.ReQuery();
                                 return true;
@@ -357,7 +357,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                             SubTitle = $"Current volume: {session.GetVolumeString()}",
                             Action = _ =>
                             {
-                                session.addVolume(-decreaseAmount);
+                                session.AddVolume(-decreaseAmount);
 
                                 _context.API.ReQuery();
                                 return true;
@@ -399,7 +399,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                             SubTitle = $"Current volume: {session.GetVolumeString()}",
                             Action = _ =>
                             {
-                                session.setVolume(targetVolume);
+                                session.SetVolume(targetVolume);
 
                                 _context.API.ReQuery();
                                 return true;
