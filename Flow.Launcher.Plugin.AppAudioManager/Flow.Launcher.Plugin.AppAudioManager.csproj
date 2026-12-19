@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net7.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <AssemblyName>Flow.Launcher.Plugin.AppAudioManager</AssemblyName>
     <PackageId>Flow.Launcher.Plugin.AppAudioManager</PackageId>
     <Authors>DavidGBrett</Authors>
@@ -29,7 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Flow.Launcher.Plugin" Version="4.4.0" />
+    <PackageReference Include="Flow.Launcher.Plugin" Version="5.3.2" />
     <PackageReference Include="NAudio" Version="2.2.1" />
   </ItemGroup>
 
