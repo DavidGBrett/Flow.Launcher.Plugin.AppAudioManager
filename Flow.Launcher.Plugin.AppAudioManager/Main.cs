@@ -20,7 +20,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
         private DeviceIconLoader deviceIconLoader;
 
-        private IVolumeControl selectedSession;
+        private IVolumeControl selectedVolumeControl;
 
         private Settings _settings;
 
@@ -33,7 +33,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             deviceEnumerator = new MMDeviceEnumerator();
             deviceIconLoader = new DeviceIconLoader(context.API);
 
-            selectedSession = null;
+            selectedVolumeControl = null;
 
         }
 
@@ -57,43 +57,43 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             return QueryVolumeControls(query.Search);
         }
 
-        private List<Result> QuerySelectedVolumeControlOptions(string queryString)
+        private List<Result> QuerySelectedVolumeControlOptions(string querySearch)
         {
-            var session = GetSelectedVolumeControl(queryString);
+            var selectedControl = GetSelectedVolumeControl(querySearch);
 
-            if (session is null)
+            if (selectedControl is null)
             {
                 return new List<Result>();
             }
 
-            var availableOptions = getOptions(
-                queryString: queryString,
-                session: session
+            var actionOptions = GetActionOptions(
+                querySearch: querySearch,
+                volumeControl: selectedControl
             );
 
-            return getCurrentOptions(
-                availableOptions: availableOptions,
-                queryString: queryString
+            return GetActionOptionResults(
+                actionOptions: actionOptions,
+                querySearch: querySearch
             );
         }
 
-        private IVolumeControl GetSelectedVolumeControl(string queryString)
+        private IVolumeControl GetSelectedVolumeControl(string querySearch)
         {
-            if (selectedSession is not null)
+            if (selectedVolumeControl is not null)
             {
-                return selectedSession;
+                return selectedVolumeControl;
             }
 
             // The user typed the > manually, so try to use an exact match if possible
-            var selectedSessionName = queryString.Split(">")[0].Trim();
+            var selectedControlName = querySearch.Split(">")[0].Trim();
 
-            var exactMatchOutputDeviceEndpoints = GetActiveOutputDeviceEndpoints();
+            var activeOutputDeviceEndpoints = GetActiveOutputDeviceEndpoints();
 
             // check which sessions and devices exactly match the name
-            var exactMatches = GetOutputDevices(exactMatchOutputDeviceEndpoints, filter: selectedSessionName)
+            var exactMatches = GetOutputDevices(activeOutputDeviceEndpoints, filter: selectedControlName)
                 .Cast<IVolumeControl>()
-                .Concat(GetAudioSessionGroups(exactMatchOutputDeviceEndpoints, filter: selectedSessionName))
-                .Where((s)=>s.Name.Equals(selectedSessionName, StringComparison.OrdinalIgnoreCase))
+                .Concat(GetAudioSessionGroups(activeOutputDeviceEndpoints, filter: selectedControlName))
+                .Where((control)=>control.Name.Equals(selectedControlName, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
             var hasSingleExactMatch = exactMatches.Count == 1;
@@ -101,14 +101,14 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             return hasSingleExactMatch ? exactMatches[0] : null;
         }
 
-        private List<Result> QueryVolumeControls(string queryString)
+        private List<Result> QueryVolumeControls(string querySearch)
         {
-            selectedSession = null;
+            selectedVolumeControl = null;
 
             var results = new List<Result>();
             var activeOutputDeviceEndpoints = GetActiveOutputDeviceEndpoints();
 
-            foreach (var device in GetOutputDevices(activeOutputDeviceEndpoints, filter: queryString))
+            foreach (var device in GetOutputDevices(activeOutputDeviceEndpoints, filter: querySearch))
             {
                 var icon = deviceIconLoader.GetIcon(device);
 
@@ -125,14 +125,14 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                     Score = scoreDevice(device),
                     Action = _ =>
                     {
-                        selectedSession = device;
+                        selectedVolumeControl = device;
                         _context.API.ChangeQuery($"{_context.CurrentPluginMetadata.ActionKeyword} {device.Name} >");
                         return false;
                     }
                 });
             }
 
-            var audioSessionGroups = GetAudioSessionGroups(activeOutputDeviceEndpoints, filter: queryString);
+            var audioSessionGroups = GetAudioSessionGroups(activeOutputDeviceEndpoints, filter: querySearch);
 
             foreach (var sessionGroup in audioSessionGroups)
             {
@@ -152,7 +152,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                     Score = scoreSessionGroup(sessionGroup),
                     Action = _ =>
                     {
-                        selectedSession = sessionGroup;
+                        selectedVolumeControl = sessionGroup;
                         _context.API.ChangeQuery($"{_context.CurrentPluginMetadata.ActionKeyword} {sessionGroup.Name} >");
                         return false;
                     }
@@ -268,26 +268,24 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             return score;
         }
 
-        public float ParseVolumeQuery(string queryString, string keyword, float defaultVolume=0.05f)
+        public float ParseVolumeQuery(string querySearch, string keyword, float defaultVolume=0.05f)
         {
             // split the query at the keyword to isolate the volume part
-            string[] parts = queryString.Split(new[] { keyword }, StringSplitOptions.RemoveEmptyEntries);
+            string[] parts = querySearch.Split(new[] { keyword }, StringSplitOptions.RemoveEmptyEntries);
 
             if (parts.Length <= 1)  return defaultVolume;
 
             // Try to parse the volume part after the keyword
-            bool sucessfulParse = float.TryParse(
+            bool successfulParse = float.TryParse(
                 parts[1].Trim().TrimEnd('%'), out float parsedVolume);
 
-            if (! sucessfulParse) return defaultVolume;
+            if (! successfulParse) return defaultVolume;
 
             return parsedVolume / 100f;
         }
 
-        public List<ActionOption> getOptions(string queryString, IVolumeControl session)
+        public List<ActionOption> GetActionOptions(string querySearch, IVolumeControl volumeControl)
         {
-            var results = new List<Result>();
-
             List<ActionOption> actionOptions = new List<ActionOption>();
             
             // Toggle Mute Action
@@ -297,10 +295,10 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 {
                     Title = "Toggle Mute",
                     Glyph = new GlyphInfo("sans-serif", "🔇"),
-                    SubTitle = $"Current mute status: {session.IsMuted}",
+                    SubTitle = $"Current mute status: {volumeControl.IsMuted}",
                     Action = _ =>
                     {
-                        session.ToggleMute();
+                        volumeControl.ToggleMute();
 
                         _context.API.ReQuery();
                         return true;
@@ -315,10 +313,10 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 {
                     Title = "Increase Volume",
                     Glyph = new GlyphInfo("sans-serif", "＋"),
-                    SubTitle = $"Current volume: {session.GetVolumeString()}",
+                    SubTitle = $"Current volume: {volumeControl.GetVolumeString()}",
                     Action = _ =>
                     {
-                        _context.API.ChangeQuery($"{_context.CurrentPluginMetadata.ActionKeyword} {session.Name} > vol+ ");
+                        _context.API.ChangeQuery($"{_context.CurrentPluginMetadata.ActionKeyword} {volumeControl.Name} > vol+ ");
                         return false;
                     }
                 },
@@ -328,7 +326,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                     CreateResult: () =>
                     {
                         float increaseAmount = ParseVolumeQuery(
-                            queryString: queryString,
+                            querySearch: querySearch,
                             keyword: " vol+",
                             defaultVolume: 0.05f
                         );
@@ -337,10 +335,10 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                         {
                             Title = $"Increase Volume by {Math.Round(increaseAmount * 100)}%",
                             Glyph = new GlyphInfo("sans-serif", "＋"),
-                            SubTitle = $"Current volume: {session.GetVolumeString()}",
+                            SubTitle = $"Current volume: {volumeControl.GetVolumeString()}",
                             Action = _ =>
                             {
-                                session.AddVolume(increaseAmount);
+                                volumeControl.AddVolume(increaseAmount);
 
                                 _context.API.ReQuery();
                                 return true;
@@ -357,10 +355,10 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 {
                     Title = "Decrease Volume",
                     Glyph = new GlyphInfo("sans-serif", "－"),
-                    SubTitle = $"Current volume: {session.GetVolumeString()}",
+                    SubTitle = $"Current volume: {volumeControl.GetVolumeString()}",
                     Action = _ =>
                     {
-                        _context.API.ChangeQuery($"{_context.CurrentPluginMetadata.ActionKeyword} {session.Name} > vol- ");
+                        _context.API.ChangeQuery($"{_context.CurrentPluginMetadata.ActionKeyword} {volumeControl.Name} > vol- ");
                         return false;
                     }
                 },
@@ -370,7 +368,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                     CreateResult: () =>
                     {
                         float decreaseAmount = ParseVolumeQuery(
-                            queryString: queryString,
+                            querySearch: querySearch,
                             keyword: " vol-",
                             defaultVolume: 0.05f
                         );
@@ -379,10 +377,10 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                         {
                             Title = $"Decrease Volume by {Math.Round(decreaseAmount * 100)}%",
                             Glyph = new GlyphInfo("sans-serif", "－"),
-                            SubTitle = $"Current volume: {session.GetVolumeString()}",
+                            SubTitle = $"Current volume: {volumeControl.GetVolumeString()}",
                             Action = _ =>
                             {
-                                session.AddVolume(-decreaseAmount);
+                                volumeControl.AddVolume(-decreaseAmount);
 
                                 _context.API.ReQuery();
                                 return true;
@@ -399,10 +397,10 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 {
                     Title = "Set Volume",
                     Glyph = new GlyphInfo("sans-serif", "＝"),
-                    SubTitle = $"Current volume: {session.GetVolumeString()}",
+                    SubTitle = $"Current volume: {volumeControl.GetVolumeString()}",
                     Action = _ =>
                     {
-                        _context.API.ChangeQuery($"{_context.CurrentPluginMetadata.ActionKeyword} {session.Name} > vol= ");
+                        _context.API.ChangeQuery($"{_context.CurrentPluginMetadata.ActionKeyword} {volumeControl.Name} > vol= ");
                         return false;
                     }
                 },
@@ -412,7 +410,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                     CreateResult: () =>
                     {
                         float targetVolume = ParseVolumeQuery(
-                            queryString: queryString,
+                            querySearch: querySearch,
                             keyword: " vol=",
                             defaultVolume: 0.5f
                         );
@@ -421,10 +419,10 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                         {
                             Title = $"Set Volume to {Math.Round(targetVolume * 100)}%",
                             Glyph = new GlyphInfo("sans-serif", "＝"),
-                            SubTitle = $"Current volume: {session.GetVolumeString()}",
+                            SubTitle = $"Current volume: {volumeControl.GetVolumeString()}",
                             Action = _ =>
                             {
-                                session.SetVolume(targetVolume);
+                                volumeControl.SetVolume(targetVolume);
 
                                 _context.API.ReQuery();
                                 return true;
@@ -437,18 +435,18 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             return actionOptions;
         }
 
-        public List<Result> getCurrentOptions(List<ActionOption> availableOptions, string queryString)
+        public List<Result> GetActionOptionResults(List<ActionOption> actionOptions, string querySearch)
         {
             var results = new List<Result>();
 
-            string optionFilter = queryString.Split(">")[1].Trim().ToLower();
+            string optionFilter = querySearch.Split(">")[1].Trim().ToLower();
 
-            foreach (var actionOption in availableOptions)
+            foreach (var actionOption in actionOptions)
             {
                 // check if we match the suboptionkeyword for this option
                 if (
                     !string.IsNullOrEmpty(actionOption.SubOptionKeyword) 
-                    && queryString.Contains(actionOption.SubOptionKeyword)
+                    && querySearch.Contains(actionOption.SubOptionKeyword)
                 ){
                     // go through each suboption and get their results
                     var subActionResults = new List<Result>();
