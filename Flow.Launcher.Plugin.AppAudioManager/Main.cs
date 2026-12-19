@@ -485,6 +485,31 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 }
             });
 
+            if (control is OutputDevice outputDevice)
+            {
+                bool isDefault = outputDevice.IsDefault;
+
+                results.Add( new Result
+                {
+                    Title = isDefault
+                        ? "Default Output Device"
+                        : "Set as Default Output Device",
+                    Glyph = new GlyphInfo("Segoe MDL2 Assets", isDefault ? "\uE735" : "\uE734"),
+                    Action = _ =>
+                    {
+                        if (isDefault)
+                        {
+                            return false;
+                        }
+
+                        outputDevice.SetAsDefault();
+
+                        _context.API.ReQuery();
+                        return true;
+                    }
+                });
+            }
+
             if (control is not AudioSessionGroup session)
             {
                 return results;

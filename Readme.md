@@ -16,6 +16,7 @@ Control the volume and mute state of individual applications directly from [Flow
 - You can then select one and follow the menu options to change its volume or mute it.
 - You can also right-click to get more information about the audio session group.
 - Output devices are listed alongside sessions and can be hidden in plugin settings. A device is shown as active when any of its audio sessions has a running stream; this does not necessarily mean sound is audible.
+- Right-click an output device to set it as the default output device.
 
 ## Installation
 
