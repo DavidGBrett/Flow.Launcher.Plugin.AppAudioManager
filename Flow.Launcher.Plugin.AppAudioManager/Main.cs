@@ -49,56 +49,66 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
         public List<Result> Query(Query query)
         {
-            var results = new List<Result>();
-
-            List<AudioSessionGroup> audioSessionGroups;
-
             if (query.Search.Contains(">"))
             {
-                var session = selectedSession;
-
-                // This means the user manually typed the > instead,
-                // we can try to use an exact match if possible
-                if (session is null)
-                {
-                    var selectedSessionName = query.Search.Split(">")[0].Trim();
-
-                    var exactMatchOutputDeviceEndpoints = GetActiveOutputDeviceEndpoints();
-
-                    // check which sessions and devices exactly match the name
-                    var exactMatches = GetOutputDevices(exactMatchOutputDeviceEndpoints, filter: selectedSessionName)
-                        .Cast<IVolumeControl>()
-                        .Concat(GetAudioSessionGroups(exactMatchOutputDeviceEndpoints, filter: selectedSessionName))
-                        .Where((s)=>s.Name.Equals(selectedSessionName, StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-
-                    // if there is a single item that exactly matches the name
-                    if (exactMatches.Count == 1) {
-                        session = exactMatches[0];
-                    } 
-                    else {
-                        return results;
-                    }
-                }
-
-                var availableOptions = getOptions(
-                    queryString: query.Search,
-                    session: session
-                );
-
-                results = getCurrentOptions(
-                    availableOptions:availableOptions,
-                    queryString:query.Search
-                );
-
-                return results;
+                return QuerySelectedVolumeControlOptions(query.Search);
             }
 
+            return QueryVolumeControls(query.Search);
+        }
+
+        private List<Result> QuerySelectedVolumeControlOptions(string queryString)
+        {
+            var session = GetSelectedVolumeControl(queryString);
+
+            if (session is null)
+            {
+                return new List<Result>();
+            }
+
+            var availableOptions = getOptions(
+                queryString: queryString,
+                session: session
+            );
+
+            return getCurrentOptions(
+                availableOptions: availableOptions,
+                queryString: queryString
+            );
+        }
+
+        private IVolumeControl GetSelectedVolumeControl(string queryString)
+        {
+            if (selectedSession is not null)
+            {
+                return selectedSession;
+            }
+
+            // The user typed the > manually, so try to use an exact match if possible
+            var selectedSessionName = queryString.Split(">")[0].Trim();
+
+            var exactMatchOutputDeviceEndpoints = GetActiveOutputDeviceEndpoints();
+
+            // check which sessions and devices exactly match the name
+            var exactMatches = GetOutputDevices(exactMatchOutputDeviceEndpoints, filter: selectedSessionName)
+                .Cast<IVolumeControl>()
+                .Concat(GetAudioSessionGroups(exactMatchOutputDeviceEndpoints, filter: selectedSessionName))
+                .Where((s)=>s.Name.Equals(selectedSessionName, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            var hasSingleExactMatch = exactMatches.Count == 1;
+
+            return hasSingleExactMatch ? exactMatches[0] : null;
+        }
+
+        private List<Result> QueryVolumeControls(string queryString)
+        {
             selectedSession = null;
 
+            var results = new List<Result>();
             var activeOutputDeviceEndpoints = GetActiveOutputDeviceEndpoints();
 
-            foreach (var device in GetOutputDevices(activeOutputDeviceEndpoints, filter: query.Search))
+            foreach (var device in GetOutputDevices(activeOutputDeviceEndpoints, filter: queryString))
             {
                 var icon = deviceIconLoader.GetIcon(device);
 
@@ -122,7 +132,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 });
             }
 
-            audioSessionGroups = GetAudioSessionGroups(activeOutputDeviceEndpoints, filter: query.Search);
+            var audioSessionGroups = GetAudioSessionGroups(activeOutputDeviceEndpoints, filter: queryString);
 
             foreach (var sessionGroup in audioSessionGroups)
             {
