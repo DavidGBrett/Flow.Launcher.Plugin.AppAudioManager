@@ -63,10 +63,12 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 {
                     var selectedSessionName = query.Search.Split(">")[0].Trim();
 
+                    var exactMatchOutputDeviceEndpoints = GetActiveOutputDeviceEndpoints();
+
                     // check which sessions and devices exactly match the name
-                    var exactMatches = GetOutputDevices(filter: selectedSessionName)
+                    var exactMatches = GetOutputDevices(exactMatchOutputDeviceEndpoints, filter: selectedSessionName)
                         .Cast<IVolumeControl>()
-                        .Concat(GetAudioSessionGroups(filter: selectedSessionName))
+                        .Concat(GetAudioSessionGroups(exactMatchOutputDeviceEndpoints, filter: selectedSessionName))
                         .Where((s)=>s.Name.Equals(selectedSessionName, StringComparison.OrdinalIgnoreCase))
                         .ToList();
 
@@ -94,7 +96,9 @@ namespace Flow.Launcher.Plugin.AppAudioManager
 
             selectedSession = null;
 
-            foreach (var device in GetOutputDevices(filter: query.Search))
+            var activeOutputDeviceEndpoints = GetActiveOutputDeviceEndpoints();
+
+            foreach (var device in GetOutputDevices(activeOutputDeviceEndpoints, filter: query.Search))
             {
                 var icon = deviceIconLoader.GetIcon(device);
 
@@ -118,7 +122,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 });
             }
 
-            audioSessionGroups = GetAudioSessionGroups(filter: query.Search);
+            audioSessionGroups = GetAudioSessionGroups(activeOutputDeviceEndpoints, filter: query.Search);
 
             foreach (var sessionGroup in audioSessionGroups)
             {
@@ -148,7 +152,14 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             return results;
         }
 
-        private List<OutputDevice> GetOutputDevices(string filter)
+        private List<MMDevice> GetActiveOutputDeviceEndpoints()
+        {
+            return deviceEnumerator
+                .EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
+                .ToList();
+        }
+
+        private List<OutputDevice> GetOutputDevices(List<MMDevice> activeOutputDeviceEndpoints, string filter)
         {
             if (!_settings.ShowOutputDevices) return new List<OutputDevice>();
 
@@ -163,8 +174,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                 // no default device, nothing is marked as default
             }
 
-            return deviceEnumerator
-                .EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
+            return activeOutputDeviceEndpoints
                 .Select((d)=>new OutputDevice(d, isDefault: d.ID == defaultDeviceId))
                 .Where((d)=>string.IsNullOrEmpty(filter) || d.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
                 .ToList();
@@ -182,19 +192,13 @@ namespace Flow.Launcher.Plugin.AppAudioManager
             return score;
         }
 
-        private List<AudioSessionGroup> GetAudioSessionGroups(string filter)
+        private List<AudioSessionGroup> GetAudioSessionGroups(List<MMDevice> activeOutputDeviceEndpoints, string filter)
         {
-
-            MMDeviceCollection audioDeviceEndpoints = deviceEnumerator.EnumerateAudioEndPoints(
-                DataFlow.Render, // Output devices
-                DeviceState.Active
-            );
-
             var audioSessionFactory = new AudioSessionFactory();
 
             Dictionary<string, AudioSessionGroup> audioSessionGroups = new Dictionary<string, AudioSessionGroup>();
 
-            foreach (var device in audioDeviceEndpoints)
+            foreach (var device in activeOutputDeviceEndpoints)
             {
 
                 var sessions = device.AudioSessionManager.Sessions;
