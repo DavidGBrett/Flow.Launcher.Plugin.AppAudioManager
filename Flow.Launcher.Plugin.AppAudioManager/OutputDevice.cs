@@ -14,7 +14,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         // Suffixed so devices are distinct from apps in lists and exact name matching
         public override string Name { get; }
         public override string DisplayName => DeviceName;
-        public bool IsDefault { get; }
+        public bool IsDefault { get; private set; }
 
         public bool IsActive
         {
@@ -58,6 +58,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         public void SetAsDefault()
         {
             DefaultAudioDevice.SetDefault(_deviceId);
+            IsDefault = true;
         }
     }
 }
