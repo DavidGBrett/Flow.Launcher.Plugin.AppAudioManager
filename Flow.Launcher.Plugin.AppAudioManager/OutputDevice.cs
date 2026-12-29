@@ -6,6 +6,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
     public class OutputDevice : SingleVolumeControl
     {
         private readonly MMDevice _device;
+        private readonly string _deviceId;
 
         public string DeviceName { get; }
         public string IconPath => _device.IconPath;
@@ -13,7 +14,7 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         // Suffixed so devices are distinct from apps in lists and exact name matching
         public override string Name { get; }
         public override string DisplayName => DeviceName;
-        public bool IsDefault { get; }
+        public bool IsDefault { get; private set; }
 
         public bool IsActive
         {
@@ -48,9 +49,16 @@ namespace Flow.Launcher.Plugin.AppAudioManager
         public OutputDevice(MMDevice device, bool isDefault)
         {
             _device = device;
+            _deviceId = device.ID;
             DeviceName = device.FriendlyName;
             Name = $"{DeviceName} [Device]";
             IsDefault = isDefault;
+        }
+
+        public void SetAsDefault()
+        {
+            DefaultAudioDevice.SetDefault(_deviceId);
+            IsDefault = true;
         }
     }
 }

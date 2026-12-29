@@ -431,6 +431,33 @@ namespace Flow.Launcher.Plugin.AppAudioManager
                     })
                 }
             ));
+
+            // Set as Default Output Device Action
+            if (volumeControl is OutputDevice outputDevice)
+            {
+                actionOptions.Add(new ActionOption(
+                    Names: new List<string> { "Set as Default Output Device", "Default" },
+                    CreateResult: () => new Result
+                    {
+                        Title = outputDevice.IsDefault
+                            ? "Default Output Device"
+                            : "Set as Default Output Device",
+                        Glyph = new GlyphInfo("Segoe MDL2 Assets", outputDevice.IsDefault ? "\uE735" : "\uE734"),
+                        Action = _ =>
+                        {
+                            if (outputDevice.IsDefault)
+                            {
+                                return false;
+                            }
+
+                            outputDevice.SetAsDefault();
+
+                            _context.API.ReQuery();
+                            return true;
+                        }
+                    }
+                ));
+            }
             
             return actionOptions;
         }
